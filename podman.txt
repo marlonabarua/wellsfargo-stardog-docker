@@ -1,0 +1,33 @@
+export CONTAINERS_CONF_OVERRIDE="$PWD/podman-containers.conf"
+podman network create stardog-net
+
+podman run -d --name stardog \
+  --network stardog-net --network-alias stardog.test \
+  --cpus 4 --memory 8g \
+  -p 127.0.0.1:5820:5820 \
+  -e 'STARDOG_SERVER_JAVA_ARGS=-Xms2g -Xmx3g -XX:MaxDirectMemorySize=3g' \
+  -v stardog-data:/var/opt/stardog \
+  -v "$PWD/stardog-license-key.bin:/var/opt/stardog/stardog-license-key.bin:ro" \
+  -v "$PWD/stardog/stardog.properties:/var/opt/stardog/stardog.properties:ro" \
+  docker.io/stardog/stardog:12.2.1
+
+podman run -d --name voicebox \
+  --network stardog-net \
+  --cpus 2 --memory 4g \
+  --env-file voicebox.env \
+  -e VBX_CONFIG_FILE=/voicebox-config/vbx-config.json \
+  -v "$PWD/voicebox:/voicebox-config:ro" \
+  -v voicebox-frames:/var/lib/voicebox/frames \
+  docker.io/stardog/voicebox-service:v1.3.1
+
+podman run -d --name launchpad \
+  --network stardog-net \
+  --cpus 1 --memory 2g \
+  --env-file launchpad.env \
+  -e BASE_URL=http://localhost:8080 \
+  -e VOICEBOX_SERVICE_ENDPOINT=http://voicebox:8000 \
+  -p 127.0.0.1:8080:8080 \
+  -v launchpad-data:/data \
+  docker.io/stardog/launchpad:v4.2.0
+
+podman ps
